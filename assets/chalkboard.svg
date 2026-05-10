@@ -1,0 +1,23 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 420" role="img" aria-label="Педагогическая викторина">
+  <defs>
+    <linearGradient id="board" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#174e4a"/>
+      <stop offset="1" stop-color="#0f3936"/>
+    </linearGradient>
+    <linearGradient id="medal" x1="0" x2="1" y1="0" y2="1">
+      <stop offset="0" stop-color="#ffd166"/>
+      <stop offset="1" stop-color="#f28f3b"/>
+    </linearGradient>
+  </defs>
+  <rect width="640" height="420" fill="#f4efe7"/>
+  <path d="M58 78c0-16 13-29 29-29h466c16 0 29 13 29 29v264c0 16-13 29-29 29H87c-16 0-29-13-29-29V78Z" fill="#a47148"/>
+  <path d="M82 92c0-11 9-20 20-20h436c11 0 20 9 20 20v224c0 11-9 20-20 20H102c-11 0-20-9-20-20V92Z" fill="url(#board)"/>
+  <path d="M132 131h205M132 173h266M132 215h181" stroke="#dff2e7" stroke-width="13" stroke-linecap="round" opacity=".72"/>
+  <path d="M133 266h145" stroke="#ffd166" stroke-width="15" stroke-linecap="round"/>
+  <circle cx="457" cy="214" r="57" fill="url(#medal)"/>
+  <path d="m421 271-22 70 49-28 30 47 21-70" fill="#2f80ed" opacity=".9"/>
+  <path d="m489 278 18 66 27-46 50 20-30-69" fill="#eb5757" opacity=".9"/>
+  <path d="m457 178 12 24 27 4-20 19 5 27-24-13-24 13 5-27-20-19 27-4 12-24Z" fill="#fff7d6"/>
+  <path d="M91 362h459" stroke="#7b5638" stroke-width="18" stroke-linecap="round"/>
+  <path d="M116 386h408" stroke="#513726" stroke-width="16" stroke-linecap="round"/>
+</svg>
