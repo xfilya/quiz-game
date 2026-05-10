@@ -277,6 +277,6 @@ const server = createServer(async (request, response) => {
 
 await loadEnvFile();
 
-server.listen(port, () => {
+server.listen(port, "0.0.0.0", () => {
   console.log(`Pedagogy quiz is running at http://localhost:${port}`);
 });
