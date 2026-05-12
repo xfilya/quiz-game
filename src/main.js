@@ -531,7 +531,7 @@ function ResultScreen({ result, score, onReset }) {
 
         <div className="review-note">
           <${Sparkles} size=${19} />
-          <span>Творческое задание проверяется отдельно. Итоговый максимум: ${score.totalWithManualMax} балл.</span>
+          <span>Творческое задание проверяется жюри отдельно. Итоговый максимум: ${score.totalWithManualMax} балл.</span>
         </div>
 
         <button type="button" className="secondary-action" onClick=${onReset}>
