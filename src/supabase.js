@@ -64,7 +64,7 @@ async function sendResultEmail(submission) {
   const details = await response.json().catch(() => ({}));
 
   if (!response.ok) {
-    throw new Error(details.error || "Email request failed");
+    throw new Error(details.details?.message || details.error || "Email request failed");
   }
 
   return details.result || null;
