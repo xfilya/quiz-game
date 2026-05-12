@@ -25,6 +25,9 @@ const apiHeaders = {
   "Content-Type": "application/json; charset=utf-8"
 };
 
+const sentSubmissionKeys = new Map();
+const sentSubmissionTtlMs = 24 * 60 * 60 * 1000;
+
 async function loadEnvFile() {
   const envPath = join(root, ".env.local");
 
@@ -82,6 +85,36 @@ function parseEmailRecipients(value) {
     .split(",")
     .map((email) => email.trim())
     .filter(Boolean);
+}
+
+function getSubmissionDedupeKey(submission) {
+  if (submission.attempt_id) {
+    return `attempt:${submission.attempt_id}`;
+  }
+
+  return [
+    "fallback",
+    submission.full_name || "",
+    submission.nomination || "",
+    submission.started_at || "",
+    submission.creative_answer || "",
+    submission.auto_score ?? ""
+  ].join("|");
+}
+
+function rememberSubmissionKey(key, emailId) {
+  const now = Date.now();
+
+  sentSubmissionKeys.set(key, {
+    emailId,
+    createdAt: now
+  });
+
+  for (const [existingKey, value] of sentSubmissionKeys) {
+    if (now - value.createdAt > sentSubmissionTtlMs) {
+      sentSubmissionKeys.delete(existingKey);
+    }
+  }
 }
 
 function buildAnswersHtml(answers = {}) {
@@ -182,6 +215,8 @@ async function writeEmailDebugLog(entry) {
 }
 
 async function handleEmailRequest(request, response) {
+  let dedupeKey = null;
+
   try {
     const resendApiKey = process.env.RESEND_API_KEY;
     const teacherEmails = parseEmailRecipients(process.env.TEACHER_EMAIL);
@@ -195,6 +230,29 @@ async function handleEmailRequest(request, response) {
 
     const payload = await readJsonBody(request);
     const submission = payload.submission || payload;
+    dedupeKey = getSubmissionDedupeKey(submission);
+    const sentSubmission = sentSubmissionKeys.get(dedupeKey);
+
+    if (sentSubmission) {
+      response.writeHead(200, apiHeaders);
+      response.end(
+        JSON.stringify({
+          ok: true,
+          duplicate: true,
+          result: {
+            id: sentSubmission.emailId
+          }
+        })
+      );
+      return;
+    }
+
+    sentSubmissionKeys.set(dedupeKey, {
+      emailId: null,
+      createdAt: Date.now(),
+      pending: true
+    });
+
     const resendResponse = await fetch("https://api.resend.com/emails", {
       method: "POST",
       headers: {
@@ -211,6 +269,8 @@ async function handleEmailRequest(request, response) {
     const result = await resendResponse.json().catch(() => ({}));
 
     if (!resendResponse.ok) {
+      sentSubmissionKeys.delete(dedupeKey);
+
       await writeEmailDebugLog({
         ok: false,
         to: teacherEmails,
@@ -232,10 +292,15 @@ async function handleEmailRequest(request, response) {
       participant: submission.full_name || null,
       email_id: result.id || null
     });
+    rememberSubmissionKey(dedupeKey, result.id || null);
 
     response.writeHead(200, apiHeaders);
     response.end(JSON.stringify({ ok: true, result }));
   } catch (error) {
+    if (dedupeKey) {
+      sentSubmissionKeys.delete(dedupeKey);
+    }
+
     await writeEmailDebugLog({
       ok: false,
       error: error.message

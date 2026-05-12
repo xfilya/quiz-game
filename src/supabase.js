@@ -83,10 +83,12 @@ export async function saveSubmission(submission) {
   let emailError = null;
   let emailResult = null;
   let localSubmission = null;
+  const databaseSubmission = { ...submission };
+  delete databaseSubmission.attempt_id;
 
   try {
     const { error } = await withTimeout(
-      supabase.from("quiz_submissions").insert(submission),
+      supabase.from("quiz_submissions").insert(databaseSubmission),
       10000,
       "Supabase"
     );

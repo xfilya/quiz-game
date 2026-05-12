@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from "https://esm.sh/react@18.2.0";
+import React, { useEffect, useMemo, useRef, useState } from "https://esm.sh/react@18.2.0";
 import { createRoot } from "https://esm.sh/react-dom@18.2.0/client";
 import htm from "https://esm.sh/htm@3.1.1";
 import {
@@ -23,6 +23,7 @@ import { saveSubmission } from "./supabase.js";
 
 const html = htm.bind(React.createElement);
 const STORAGE_KEY = "pedagogy-quiz-active-attempt";
+const SUBMITTED_ATTEMPT_PREFIX = "pedagogy-quiz-submitted-attempt:";
 const choiceStages = quizStages.filter((stage) => stage.questions);
 const creativeStage = quizStages.find((stage) => stage.id === "creativity");
 const autoMaxScore = getAutoMaxScore();
@@ -119,7 +120,7 @@ function calculateScore(answers) {
   };
 }
 
-function buildSubmission({ participant, answers, creativeAnswer, startedAt, finishedAt, timeSpentSeconds }) {
+function buildSubmission({ attemptId, participant, answers, creativeAnswer, startedAt, finishedAt, timeSpentSeconds }) {
   const score = calculateScore(answers);
   const normalizedAnswers = {};
 
@@ -143,6 +144,7 @@ function buildSubmission({ participant, answers, creativeAnswer, startedAt, fini
   });
 
   return {
+    attempt_id: attemptId,
     full_name: participant.fullName.trim(),
     nomination: participant.nomination,
     started_at: startedAt,
@@ -166,6 +168,14 @@ function readStoredAttempt() {
   } catch {
     return null;
   }
+}
+
+function createAttemptId() {
+  return crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
+}
+
+function getSubmittedAttemptKey(attemptId) {
+  return `${SUBMITTED_ATTEMPT_PREFIX}${attemptId}`;
 }
 
 function WelcomeScreen({ participant, setParticipant, onStart }) {
@@ -544,11 +554,13 @@ function App() {
   const [answers, setAnswers] = useState(storedAttempt?.answers || createInitialAnswers());
   const [creativeAnswer, setCreativeAnswer] = useState(storedAttempt?.creativeAnswer || "");
   const [startedAt, setStartedAt] = useState(storedAttempt?.startedAt || null);
+  const [attemptId, setAttemptId] = useState(storedAttempt?.attemptId || createAttemptId());
   const [currentStageIndex, setCurrentStageIndex] = useState(storedAttempt?.currentStageIndex || 0);
   const [remainingSeconds, setRemainingSeconds] = useState(APP_SETTINGS.durationMinutes * 60);
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState("");
   const [result, setResult] = useState(null);
+  const submitInFlightRef = useRef(false);
 
   const score = useMemo(() => calculateScore(answers), [answers]);
   const hasStarted = Boolean(startedAt);
@@ -575,10 +587,11 @@ function App() {
       answers,
       creativeAnswer,
       startedAt,
+      attemptId,
       currentStageIndex
     };
     localStorage.setItem(STORAGE_KEY, JSON.stringify(attempt));
-  }, [answers, creativeAnswer, currentStageIndex, hasStarted, participant, result, startedAt]);
+  }, [answers, attemptId, creativeAnswer, currentStageIndex, hasStarted, participant, result, startedAt]);
 
   useEffect(() => {
     if (hasStarted && remainingSeconds === 0 && !result && !isSubmitting) {
@@ -588,6 +601,7 @@ function App() {
 
   function handleStart() {
     const timestamp = new Date().toISOString();
+    setAttemptId(createAttemptId());
     setStartedAt(timestamp);
     setRemainingSeconds(APP_SETTINGS.durationMinutes * 60);
   }
@@ -603,12 +617,19 @@ function App() {
   }
 
   async function handleSubmit() {
-    if (isSubmitting) return;
+    if (isSubmitting || submitInFlightRef.current) return;
 
+    submitInFlightRef.current = true;
     setIsSubmitting(true);
     setSubmitError("");
 
     try {
+      if (localStorage.getItem(getSubmittedAttemptKey(attemptId))) {
+        throw new Error("Эта попытка уже была отправлена. Начните новую попытку, если нужно отправить еще один результат.");
+      }
+
+      localStorage.setItem(getSubmittedAttemptKey(attemptId), new Date().toISOString());
+
       const finishedAt = new Date().toISOString();
       const timeSpentSeconds = startedAt
         ? Math.min(
@@ -617,6 +638,7 @@ function App() {
           )
         : 0;
       const submission = buildSubmission({
+        attemptId,
         participant,
         answers,
         creativeAnswer,
@@ -629,8 +651,10 @@ function App() {
       localStorage.removeItem(STORAGE_KEY);
       setResult(savedResult);
     } catch (error) {
+      localStorage.removeItem(getSubmittedAttemptKey(attemptId));
       setSubmitError(`Не получилось отправить результат: ${error.message}`);
     } finally {
+      submitInFlightRef.current = false;
       setIsSubmitting(false);
     }
   }
@@ -640,6 +664,7 @@ function App() {
     setParticipant({ fullName: "", nomination: "" });
     setAnswers(createInitialAnswers());
     setCreativeAnswer("");
+    setAttemptId(createAttemptId());
     setStartedAt(null);
     setCurrentStageIndex(0);
     setRemainingSeconds(APP_SETTINGS.durationMinutes * 60);
