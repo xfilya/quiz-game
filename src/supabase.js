@@ -1,20 +1,4 @@
-import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.4";
-import { API_BASE_URL, SUPABASE_ANON_KEY, SUPABASE_URL } from "./config.js";
-
-const hasSupabaseConfig = Boolean(
-  SUPABASE_URL &&
-    SUPABASE_ANON_KEY &&
-    !SUPABASE_URL.includes("your-project") &&
-    !SUPABASE_ANON_KEY.includes("your-anon-key")
-);
-
-export const supabase = hasSupabaseConfig
-  ? createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
-      auth: {
-        persistSession: false
-      }
-    })
-  : null;
+import { API_BASE_URL } from "./config.js";
 
 function saveLocally(submission) {
   const localKey = "pedagogy-quiz-local-submissions";
@@ -45,13 +29,20 @@ async function withTimeout(promise, timeoutMs, label) {
   }
 }
 
-async function sendResultEmail(submission) {
+function getEndpointCandidates(path) {
   const isLiveServer =
     window.location.hostname === "127.0.0.1" && window.location.port === "5500";
-  const endpointBase = API_BASE_URL || (isLiveServer ? "http://localhost:5173" : "");
-  const endpoints = API_BASE_URL || isLiveServer
-    ? [`${endpointBase}/api/send-result-email`]
-    : ["/api/send-result-email", "/send-result-email.php"];
+
+  if (API_BASE_URL || isLiveServer) {
+    const endpointBase = API_BASE_URL || "http://localhost:5173";
+    return [`${endpointBase}${path}`];
+  }
+
+  return [path, path.replace("/api/", "/").replace("-result-email", "-result-email.php").replace("save-submission", "save-submission.php")];
+}
+
+async function postJsonWithFallback(path, payload, label) {
+  const endpoints = getEndpointCandidates(path);
   let lastError = null;
 
   for (const endpoint of endpoints) {
@@ -62,18 +53,22 @@ async function sendResultEmail(submission) {
           headers: {
             "Content-Type": "application/json"
           },
-          body: JSON.stringify({ submission })
+          body: JSON.stringify(payload)
         }),
         15000,
-        "Отправка письма"
+        label
       );
       const details = await response.json().catch(() => ({}));
 
-      if (response.ok) {
-        return details.result || null;
+      if (response.ok && details.ok) {
+        return details;
       }
 
-      lastError = new Error(details.details?.message || details.error || "Email request failed");
+      lastError = new Error(details.details?.message || details.error || `${label} failed`);
+
+      if (response.ok && !details.ok && endpoint === endpoints[0] && endpoints.length > 1) {
+        continue;
+      }
 
       if (![404, 405].includes(response.status)) {
         break;
@@ -87,35 +82,27 @@ async function sendResultEmail(submission) {
     }
   }
 
-  throw lastError || new Error("Email request failed");
+  throw lastError || new Error(`${label} failed`);
+}
+
+async function saveSubmissionToDatabase(submission) {
+  return postJsonWithFallback("/api/save-submission", { submission }, "Сохранение результата");
+}
+
+async function sendResultEmail(submission) {
+  const details = await postJsonWithFallback("/api/send-result-email", { submission }, "Отправка письма");
+  return details.result || null;
 }
 
 export async function saveSubmission(submission) {
-  if (!supabase) {
-    return {
-      mode: "local",
-      data: saveLocally(submission),
-      message: "Supabase пока не подключен, результат сохранен локально в этом браузере."
-    };
-  }
-
   let databaseError = null;
   let emailError = null;
   let emailResult = null;
+  let databaseResult = null;
   let localSubmission = null;
-  const databaseSubmission = { ...submission };
-  delete databaseSubmission.attempt_id;
 
   try {
-    const { error } = await withTimeout(
-      supabase.from("quiz_submissions").insert(databaseSubmission),
-      10000,
-      "Supabase"
-    );
-
-    if (error) {
-      databaseError = new Error(error.message);
-    }
+    databaseResult = await saveSubmissionToDatabase(submission);
   } catch (error) {
     databaseError = error;
     localSubmission = saveLocally(submission);
@@ -128,15 +115,15 @@ export async function saveSubmission(submission) {
   }
 
   if (databaseError && emailError) {
-    throw new Error(`Supabase: ${databaseError.message}. Email: ${emailError.message}`);
+    throw new Error(`База данных: ${databaseError.message}. Email: ${emailError.message}`);
   }
 
-  const mode = databaseError ? "partial" : "supabase";
+  const mode = databaseError ? "partial" : "database";
   const message = databaseError
-    ? "Результат отправлен на почту, но Supabase не ответил. Локальная копия сохранена в этом браузере."
+    ? "Результат отправлен на почту, но база данных не ответила. Локальная копия сохранена в этом браузере."
     : emailError
-      ? "Результат сохранен в Supabase, но письмо не отправилось."
-      : "Результат отправлен на проверку и продублирован на почту.";
+      ? "Результат сохранен в базе данных, но письмо не отправилось."
+      : "Результат сохранен в базе данных и продублирован на почту.";
 
   return {
     mode,
@@ -144,6 +131,7 @@ export async function saveSubmission(submission) {
       created_at: new Date().toISOString(),
       database_saved: !databaseError,
       database_error: databaseError?.message || null,
+      database_id: databaseResult?.result?.id || databaseResult?.id || null,
       local_id: localSubmission?.id || null,
       email_sent: !emailError,
       email_error: emailError?.message || null,
@@ -151,8 +139,4 @@ export async function saveSubmission(submission) {
     },
     message
   };
-}
-
-export function isSupabaseReady() {
-  return Boolean(supabase);
 }

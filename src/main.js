@@ -494,8 +494,8 @@ function ResultScreen({ result, score, onReset }) {
   return html`
     <main className="result-shell">
       <section className="result-card">
-        <div className=${cx("result-icon", result.data?.email_sent || result.mode === "supabase" ? "success" : "local")}>
-          <${result.data?.email_sent || result.mode === "supabase" ? CheckCircle2 : AlertCircle} size=${34} />
+        <div className=${cx("result-icon", result.data?.database_saved || result.data?.email_sent ? "success" : "local")}>
+          <${result.data?.database_saved || result.data?.email_sent ? CheckCircle2 : AlertCircle} size=${34} />
         </div>
         <h1>Игра завершена</h1>
         <p>${result.message}</p>
