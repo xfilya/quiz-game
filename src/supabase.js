@@ -49,25 +49,45 @@ async function sendResultEmail(submission) {
   const isLiveServer =
     window.location.hostname === "127.0.0.1" && window.location.port === "5500";
   const endpointBase = API_BASE_URL || (isLiveServer ? "http://localhost:5173" : "");
+  const endpoints = API_BASE_URL || isLiveServer
+    ? [`${endpointBase}/api/send-result-email`]
+    : ["/api/send-result-email", "/send-result-email.php"];
+  let lastError = null;
 
-  const response = await withTimeout(
-    fetch(`${endpointBase}/api/send-result-email`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json"
-      },
-      body: JSON.stringify({ submission })
-    }),
-    15000,
-    "Отправка письма"
-  );
-  const details = await response.json().catch(() => ({}));
+  for (const endpoint of endpoints) {
+    try {
+      const response = await withTimeout(
+        fetch(endpoint, {
+          method: "POST",
+          headers: {
+            "Content-Type": "application/json"
+          },
+          body: JSON.stringify({ submission })
+        }),
+        15000,
+        "Отправка письма"
+      );
+      const details = await response.json().catch(() => ({}));
 
-  if (!response.ok) {
-    throw new Error(details.details?.message || details.error || "Email request failed");
+      if (response.ok) {
+        return details.result || null;
+      }
+
+      lastError = new Error(details.details?.message || details.error || "Email request failed");
+
+      if (![404, 405].includes(response.status)) {
+        break;
+      }
+    } catch (error) {
+      lastError = error;
+
+      if (endpoint !== endpoints[0]) {
+        break;
+      }
+    }
   }
 
-  return details.result || null;
+  throw lastError || new Error("Email request failed");
 }
 
 export async function saveSubmission(submission) {

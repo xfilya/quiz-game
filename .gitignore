@@ -1,2 +1,4 @@
 .env.local
 email-debug.log
+resend-config.php
+email-dedupe.json
