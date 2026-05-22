@@ -4,7 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "build": "esbuild src/main.js --bundle --format=esm --minify --outfile=src/app.bundle.js",
     "dev": "node server.mjs",
     "start": "node server.mjs"
+  },
+  "dependencies": {
+    "@esbuild/win32-x64": "^0.25.5",
+    "esbuild": "^0.25.5",
+    "htm": "^3.1.1",
+    "lucide-react": "^0.468.0",
+    "react": "^18.2.0",
+    "react-dom": "^18.2.0"
   }
 }

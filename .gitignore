@@ -3,3 +3,6 @@ email-debug.log
 resend-config.php
 db-config.php
 email-dedupe.json
+node_modules/
+regru-upload/
+regru-upload.zip

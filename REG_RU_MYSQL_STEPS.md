@@ -4,13 +4,18 @@
 
 - `index.html`
 - `assets/`
-- `src/`
-- `send-result-email.php`
+- `src/app.bundle.js`
+- `src/styles.css`
 - `save-submission.php`
-- `resend-config.php`
 - `db-config.php`
 
-Do not upload `.git`, `.env.local`, `email-debug.log`, `server.mjs`, `package.json`, or `supabase/`.
+Do not upload `.git`, `.env.local`, `email-debug.log`, `node_modules/`, `server.mjs`, `package.json`, `package-lock.json`, `mysql/`, or old email files.
+
+Delete these files from hosting if they are still there:
+
+- `send-result-email.php`
+- `resend-config.php`
+- `email-dedupe.json`
 
 ## Create MySQL Database
 
@@ -35,12 +40,6 @@ return [
     'DB_PASSWORD' => 'database_password',
 ];
 ```
-
-## Create `resend-config.php`
-
-Copy `resend-config.example.php` to `resend-config.php` on the hosting and fill in the real Resend key.
-
-If email delivery is disabled or unreliable, the quiz still saves results to MySQL.
 
 ## View Results
 

@@ -1,71 +1,58 @@
-# Игра-викторина «Педагогический лайфхак»
+# Pedagogy Quiz Game
 
-React + Supabase приложение для конкурса «Педагог года „Царицыно“-2026».
+Игра-викторина «Педагогический лайфхак» для статического размещения на Reg.ru.
 
-## Запуск
+## Что используется в рабочей версии
+
+- Страница: `index.html`
+- Клиентское приложение: `src/app.bundle.js`
+- Стили: `src/styles.css`
+- Картинки: `assets/`
+- Сохранение результатов: `save-submission.php`
+- База данных: MySQL/MariaDB на хостинге Reg.ru
+
+В рабочей версии нет отправки писем и нет runtime-запросов к внешним сервисам.
+
+## Локальная сборка
 
 ```bash
-node server.mjs
+npm install
+npm run build
+```
+
+Для локального просмотра:
+
+```bash
+npm run dev
 ```
 
 Откройте `http://localhost:5173`.
 
-## Supabase
+## Что загружать на хостинг
 
-Проект уже подключен к Supabase:
+В папку сайта `www/pedagogika-quiz.ru` нужны только:
 
-```txt
-https://xrxzmncszlnapzoumtoy.supabase.co
-```
+- `index.html`
+- `assets/`
+- `src/app.bundle.js`
+- `src/styles.css`
+- `save-submission.php`
+- `db-config.php`
 
-Клиент использует публичный `anon` ключ из `src/config.js`.
+`db-config.php` создается на хостинге по примеру `db-config.example.php` и содержит доступы к MySQL.
 
-## Подключение Supabase заново
+## Что не загружать
 
-1. Создайте проект в Supabase.
-2. Откройте `SQL Editor`.
-3. Выполните файл `supabase/schema.sql`.
-4. Откройте `Project Settings` -> `API`.
-5. Скопируйте `Project URL` и `anon public key`.
-6. Вставьте их в `src/config.js`:
+- `.git/`
+- `.env.local`
+- `node_modules/`
+- `package.json`
+- `package-lock.json`
+- `server.mjs`
+- `mysql/`
+- `db-config.example.php`
+- старые файлы отправки писем
 
-```js
-export const SUPABASE_URL = "https://your-project.supabase.co";
-export const SUPABASE_ANON_KEY = "your-anon-key";
-```
+## Где смотреть результаты
 
-После этого попытки участников будут сохраняться в таблицу `quiz_submissions`.
-
-## Проверка ответов
-
-Автоматически считаются этапы «История», «Теория» и «Практика».
-Комментарии к практике и творческий ответ сохраняются в Supabase для проверки преподавателем.
-В таблице можно заполнить поля `manual_score`, `teacher_comment` и поменять `status` на `reviewed`.
-
-## Баллы
-
-- История: 5 вопросов, максимум 5 баллов.
-- Теория: 5 вопросов, максимум 5 баллов.
-- Практика: 3 ситуации, максимум 6 баллов по фактическому списку заданий из ТЗ.
-- Творчество: проверяется вручную, максимум 5 баллов.
-
-В файле `Описание.docx` для практики указан максимум 4 балла, но в основном ТЗ есть 3 ситуации по 2 балла. Сейчас приложение считает максимум 6 баллов.
-
-## Email через Resend
-
-Приложение сохраняет результат в Supabase, затем вызывает серверный endpoint
-`/api/send-result-email`. Он отправляет письмо через Resend.
-
-Настройки лежат в `.env.local`:
-
-```txt
-RESEND_API_KEY=...
-TEACHER_EMAIL=...
-RESEND_FROM_EMAIL=...
-```
-
-`.env.local` добавлен в `.gitignore`, потому что там хранится секретный ключ.
-
-Если Resend возвращает ошибку вида `You can only send testing emails to your own email address`,
-нужно подтвердить домен в Resend и поменять `RESEND_FROM_EMAIL` на адрес этого домена.
-Без подтвержденного домена Resend отправляет тестовые письма только на email владельца аккаунта.
+Откройте ISPmanager -> `phpMyAdmin`, выберите базу данных и таблицу `quiz_submissions`.

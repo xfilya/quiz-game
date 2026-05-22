@@ -1,6 +1,6 @@
-import React, { useEffect, useMemo, useRef, useState } from "https://esm.sh/react@18.2.0";
-import { createRoot } from "https://esm.sh/react-dom@18.2.0/client";
-import htm from "https://esm.sh/htm@3.1.1";
+import React, { useEffect, useMemo, useRef, useState } from "react";
+import { createRoot } from "react-dom/client";
+import htm from "htm";
 import {
   AlertCircle,
   Award,
@@ -16,10 +16,10 @@ import {
   Sparkles,
   Trophy,
   UserRound
-} from "https://esm.sh/lucide-react@0.468.0?deps=react@18.2.0";
+} from "lucide-react";
 import { APP_SETTINGS } from "./config.js";
 import { getAutoMaxScore, getManualMaxScore, quizStages } from "./quizData.js";
-import { saveSubmission } from "./supabase.js";
+import { saveSubmission } from "./storage.js";
 
 const html = htm.bind(React.createElement);
 const STORAGE_KEY = "pedagogy-quiz-active-attempt";
@@ -520,7 +520,7 @@ function ResultScreen({ result, score, onReset }) {
         html`
           <div className="email-status warning">
             <${AlertCircle} size=${17} />
-            <span>Supabase: ${result.data.database_error}</span>
+            <span>База данных: ${result.data.database_error}</span>
           </div>
         `}
 

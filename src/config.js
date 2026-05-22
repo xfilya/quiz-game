@@ -1,5 +1,3 @@
-export const API_BASE_URL = "";
-
 export const APP_SETTINGS = {
   contestTitle: "Педагог года «Царицыно»-2026",
   gameTitle: "Педагогический лайфхак",
